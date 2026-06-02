@@ -7,7 +7,6 @@ The marketing team had several concerns:
 * Certain regions appeared to have higher unsubscribe behavior.
 * Some campaign categories were underperforming.
 * Send timing may have influenced user fatigue and disengagement.
-* Leadership needed a centralized dashboard for monitoring campaign effectiveness.
 
 The goal of the project was to transform raw email interaction data into actionable marketing intelligence that supports:
 * Campaign optimization
@@ -28,7 +27,7 @@ The organization lacked visibility into:
 
 This project provides a data-driven framework for improving campaign ROI and customer experience.
 ## Data structure Overview
-The dataset appears to contain campaign interaction and customer engagement metrics.
+The dataset appears to contain campaign interaction and customer engagement metrics. It was analysed using Db browser for sqlite and was visualized using excel.
 | Column Name        | Description                   |
 | ------------------ | ----------------------------- |
 | customer_id        | Unique customer identifier    |
@@ -81,4 +80,8 @@ The send hour analysis identifies these three windows as unsubscribe risk peaks.
 
 - Reduce Promotional Email Frequency and Improve Re-Engagement Copy
 
-Our data reveals that promotional emails are driving the highest churn, matching global trends of consumer sensitivity to sales-heavy streams. Most notably, re-engagement emails are triggering more unsubscribes (4.9%) than standard newsletters (4.8%). For a campaign designed to win back inactive subscribers, this inverse relationship proves that current win-back efforts are alienating the audience. This strongly suggests that the copy, timing, or incentive architecture of the re-engagement stream needs an immediate review.
+My data reveals that promotional emails are driving the highest churn, matching global trends of consumer sensitivity to sales-heavy streams. Most notably, re-engagement emails are triggering more unsubscribes (4.9%) than standard newsletters (4.8%). For a campaign designed to win back inactive subscribers, this inverse relationship proves that current win-back efforts are alienating the audience. This strongly suggests that the copy, timing, or incentive architecture of the re-engagement stream needs an immediate review.
+
+- Re-engagement campaign such as giving out discount to targeted campaign
+- Reduce email messages to users who are inactive to check their behaviour.
+- if unsubscribe rate rises, then it signals poor targeting or email is not engaging
