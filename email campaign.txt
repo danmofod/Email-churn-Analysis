@@ -1,0 +1,265 @@
+select * from Users
+select * from Unsubscribes
+select * from campaigns
+select * from Campaign_Performance
+
+
+/*1 How many users unscribed at least once,
+and what percentage of total sent emails did that represent */
+
+WITH unsubscribed_users AS (
+	SELECT
+		COUNT(DISTINCT user_id) AS num_unsubscribed_users
+	FROM unsubscribes),
+total_emails_sent AS (
+	SELECT 
+		SUM(total_sent) AS total_sent_emails
+	FROM campaign_performance)
+
+SELECT
+	u.num_unsubscribed_users,
+	t.total_sent_emails,
+	(CAST(u.num_unsubscribed_users AS FLOAT)/ t.total_sent_emails) * 100 AS percent_unsubscribe
+FROM
+	unsubscribed_users u, total_emails_sent t;
+
+
+/*2. Which campaigns had the highest and lowest unsuscribe rates highest */
+
+WITH rates AS (
+	SELECT
+    cp.campaign_id,
+    c.campaign_name,
+    (CAST(cp.total_unsubscribes AS FLOAT) / cp.total_sent) * 100 AS unsubscribe_rate,
+	RANK() OVER (ORDER BY(CAST(cp.total_unsubscribes AS FLOAT) / cp.total_sent) * 100 DESC)AS max_rank,
+	RANK() OVER (ORDER BY(CAST(cp.total_unsubscribes AS FLOAT) / cp.total_sent) * 100 ASC) AS min_rank
+FROM
+    campaign_performance cp
+INNER JOIN
+    campaigns c ON cp.campaign_id = c.campaign_id
+WHERE
+    cp.total_sent > 0
+)
+SELECT 
+	campaign_id,
+	campaign_name,
+	unsubscribe_rate 
+FROM 
+	rates
+WHERE 
+	max_rank = 1 OR
+	min_rank = 1
+	
+
+-- Analysing the pattern by category, send_time or day_of_week
+
+SELECT 
+	category,
+	send_hour,
+	day_of_week,
+	AVG(unsubscribers) AS avg_unsubscribers,
+	COUNT(campaign_id) AS campaign_count
+FROM (
+	SELECT	
+		cp.campaign_id,
+		c.category,
+		c.send_hour,
+		strftime('%w', c.send_date) AS day_of_week,
+		ROUND(CAST(cp.total_unsubscribes AS FLOAT) / cp.total_sent,4) *100 AS unsubscribers
+	FROM 
+		Campaign_Performance cp
+	LEFT JOIN
+		Campaigns c ON cp.campaign_id = c.campaign_id
+	)
+	GROUP BY
+		category,
+		send_hour,
+		day_of_week
+	ORDER BY
+		avg_unsubscribers DESC;
+
+/*3. Do certain campaign categories(promotion, newsletter, re-engagement, announcement)
+-- have higher unsubscribe rate */
+
+SELECT
+	 c.category,
+	 SUM(cp.total_unsubscribes) AS tot_unsubscribe,
+	 SUM(cp.total_sent) AS tot_sent,
+	 ROUND(CAST (SUM(cp.total_unsubscribes) AS FLOAT) / SUM(cp.total_sent), 3) * 100 AS unsubscriber_rate
+ FROM 
+	Campaign_Performance cp
+LEFT JOIN 
+	campaigns c ON cp.campaign_id = c.campaign_id
+GROUP BY
+	category
+ORDER BY
+	unsubscriber_rate DESC;
+
+/*4. What is the relationship between open rate and unsubscribe rate 
+Do low-engagement campaigns (fewer opens/clicks) tend to have higher unsubscribes*/
+
+SELECT
+	 cp.total_opens,
+	 cp.total_sent,
+	 cp.total_unsubscribes,
+	 ROUND(AVG(CAST (cp.total_opens AS FLOAT) / cp.total_sent), 3) * 100 AS opened_rate,
+	 ROUND(AVG(CAST (cp.total_clicks AS FLOAT) / cp.total_sent), 3) * 100 AS clicked_rate,
+	 ROUND(AVG(CAST (cp.total_unsubscribes AS FLOAT) / cp.total_sent), 3) * 100 AS  avg_unsubscribe_rate
+ FROM 
+	Campaign_Performance cp
+LEFT JOIN
+	campaigns c ON cp.campaign_id = c.campaign_id;
+
+	
+/*5. which region or device type have the highest unsubscribe rate */
+ 
+SELECT 
+	u.region,																														
+	u.device_type,
+    COUNT(DISTINCT unsub.unsubscribe_id) AS total_unsubscribes,
+    COUNT(DISTINCT u.user_id) AS total_users,
+    CAST(COUNT(DISTINCT unsub.unsubscribe_id) AS FLOAT) / COUNT(DISTINCT u.user_id)* 100 AS unsubscribe_user
+FROM
+    users u
+LEFT JOIN 
+    unsubscribes unsub ON u.user_id = unsub.user_id
+GROUP BY
+	u.region,
+	u.device_type
+ORDER BY
+    unsubscribe_user DESC
+	
+
+/*6 How long after signup do users typically unsubscribe,Calaculate average days from signup_date to unsubscribe_date.
+- Are newer users churning faster?*/
+
+SELECT
+	u.user_id,
+	u.signup_date,
+	un.unsubscribe_date,
+	AVG(JULIANDAY(unsubscribe_date)- JULIANDAY(signup_date)) AS unsubscribe_date_time
+FROM 
+	users u
+INNER JOIN 
+	Unsubscribes un ON u.user_id = un.user_id
+WHERE
+	un.unsubscribe_date > u.signup_date
+GROUP BY u.user_id, u.signup_date
+ORDER BY unsubscribe_date_time ASC
+	
+	
+/*7 Does send time(hour of day) impact engagement or unsubscribe rate*/
+
+SELECT 
+    c.send_hour,
+    ROUND(AVG(cp.total_opens * 1.0 / cp.total_sent),3) AS avg_open_rate,
+    ROUND(AVG(cp.total_clicks * 1.0 / cp.total_sent),3)AS avg_click_rate,
+    ROUND(AVG(cp.total_unsubscribes * 1.0 / cp.total_sent),3) AS avg_unsubscribe_rate,
+    COUNT(cp.campaign_id) AS campaigns_count
+FROM
+    campaign_performance cp
+JOIN
+    campaigns c ON cp.campaign_id = c.campaign_id
+GROUP BY
+    c.send_hour
+ORDER BY
+    c.send_hour;
+	
+
+	
+/*8 What are the most common unsubscribe reasons, and do they vary by Campaign category*/
+
+SELECT
+	COUNT(DISTINCT c.campaign_id) AS campaign_count,
+	c.category,
+	u.reason,
+	COUNT(u.unsubscribe_id) AS unsubscribe_count
+FROM	
+	campaigns c
+LEFT JOIN
+	unsubscribes u ON c.campaign_id = u.campaign_id
+GROUP BY 
+	reason, category
+ORDER BY
+	category, unsubscribe_count DESC;
+
+/*9. who are the "at-risk" users*/
+
+WITH user_metrics AS (
+    SELECT
+        u.user_id,
+        u.signup_date,
+        u.device_type,
+        u.region,
+        u.is_active,
+        COUNT(DISTINCT e.campaign_id) AS total_engagements,
+        SUM(e.opened) AS total_opens,
+        SUM(e.clicked) AS total_clicks,
+        MAX(un.unsubscribe_date) AS last_unsubscribe_date
+    FROM users u
+    LEFT JOIN email_engagement e ON u.user_id = e.user_id
+    LEFT JOIN unsubscribes un ON u.user_id = un.user_id
+    GROUP BY u.user_id, u.signup_date, u.device_type, u.region, u.is_active
+)
+SELECT *
+FROM user_metrics
+WHERE
+      last_unsubscribe_date >= DATE('now', '-30 day')
+   OR total_opens = 0
+   AND total_clicks = 0
+   AND is_active = 0;
+
+
+/*identitfy users who haven't unsubscribed yet but show low engagement
+(e.g 0 opens in their last 5 emails)*/
+
+WITH Last5Engagements AS (
+  SELECT
+    e.user_id,
+    e.opened,
+    e.campaign_id,
+    ROW_NUMBER() OVER (PARTITION BY e.user_id ORDER BY c.send_date DESC) AS rn
+  FROM
+    email_engagement e
+  JOIN
+    campaigns c ON e.campaign_id = c.campaign_id
+),
+LowEngagementUsers AS (
+  SELECT
+    user_id
+  FROM
+    Last5Engagements
+  WHERE
+    rn <= 5
+  GROUP BY
+    user_id
+  HAVING
+    SUM(opened) = 0
+)
+SELECT
+  u.*
+FROM
+  users u
+LEFT JOIN
+  unsubscribes un ON u.user_id = un.user_id
+WHERE
+  un.user_id IS NULL -- user hasn't unsubscribed
+  AND u.user_id IN (SELECT user_id FROM LowEngagementUsers)
+  AND u.is_active = 1;
+  
+/*  RECOMMENDATION
+-Re-engagement campaign such as giving out discount to targeted campaign
+- Reduce email messages to users who are inactive to check their behaviour.
+- if unsubscribe rate rises, then it signals poor targeting or email is not engaging*/
+
+
+select * from Unsubscribes
+select * from campaigns
+
+select u.reason, count(distinct u.campaign_id), c.category
+from Unsubscribes u
+left join campaigns c on u.campaign_id = c.campaign_id
+group by reason
+
+
+
