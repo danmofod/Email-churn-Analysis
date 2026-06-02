@@ -247,19 +247,6 @@ WHERE
   AND u.user_id IN (SELECT user_id FROM LowEngagementUsers)
   AND u.is_active = 1;
   
-/*  RECOMMENDATION
--Re-engagement campaign such as giving out discount to targeted campaign
-- Reduce email messages to users who are inactive to check their behaviour.
-- if unsubscribe rate rises, then it signals poor targeting or email is not engaging*/
-
-
-select * from Unsubscribes
-select * from campaigns
-
-select u.reason, count(distinct u.campaign_id), c.category
-from Unsubscribes u
-left join campaigns c on u.campaign_id = c.campaign_id
-group by reason
 
 
 
